@@ -1,0 +1,375 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>MEXICO SECURTY</title>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/crypto-js/4.2.0/crypto-js.min.js"></script>
+<style>
+  :root{
+    --bg:#111317; --panel:#1a1d23; --panel-2:#20242b; --line:#2a2f38;
+    --text:#e8eaed; --muted:#8b93a1; --accent:#e3a008; --accent-dim:#5a4210;
+    --danger:#e5484d; --ok:#3fb950;
+    --mono:'JetBrains Mono', ui-monospace, Menlo, monospace;
+    --sans:'Inter', -apple-system, system-ui, sans-serif;
+  }
+  *{box-sizing:border-box;}
+  html,body{height:100%;margin:0;}
+  body{
+    background:var(--bg); color:var(--text); font-family:var(--sans);
+    padding-top:env(safe-area-inset-top,0); padding-bottom:env(safe-area-inset-bottom,0);
+    -webkit-tap-highlight-color:transparent;
+  }
+  header{
+    padding:22px 18px 14px; border-bottom:1px solid var(--line);
+    position:sticky; top:0; background:var(--bg); z-index:5;
+  }
+  header .brand{font-family:var(--mono); letter-spacing:.5px; font-size:13px; color:var(--accent);}
+  header h1{margin:4px 0 0; font-size:21px; font-weight:700;}
+  header p{margin:4px 0 0; font-size:13px; color:var(--muted);}
+
+  nav{display:flex; gap:6px; overflow-x:auto; padding:12px 18px; border-bottom:1px solid var(--line);}
+  nav button{
+    flex:0 0 auto; background:var(--panel); color:var(--muted); border:1px solid var(--line);
+    padding:8px 14px; border-radius:8px; font-size:13px; font-family:var(--sans); font-weight:600;
+  }
+  nav button.active{background:var(--accent-dim); color:var(--accent); border-color:var(--accent);}
+
+  main{padding:18px;}
+  .card{
+    background:var(--panel); border:1px solid var(--line); border-radius:12px;
+    padding:16px; margin-bottom:14px;
+  }
+  .card h2{margin:0 0 4px; font-size:15px;}
+  .card .desc{color:var(--muted); font-size:13px; margin:0 0 12px; line-height:1.5;}
+  label{display:block; font-size:12px; color:var(--muted); margin:10px 0 6px;}
+  input[type=text], input[type=number], textarea, select{
+    width:100%; background:var(--panel-2); border:1px solid var(--line); color:var(--text);
+    border-radius:8px; padding:10px 12px; font-size:14px; font-family:var(--mono);
+  }
+  textarea{min-height:70px; resize:vertical;}
+  .row{display:flex; gap:8px;}
+  .row > *{flex:1;}
+  .btns{display:flex; gap:8px; margin-top:12px;}
+  button.act{
+    background:var(--accent); color:#1a1304; border:none; border-radius:8px;
+    padding:11px 14px; font-weight:700; font-size:14px; flex:1;
+  }
+  button.act.secondary{background:var(--panel-2); color:var(--text); border:1px solid var(--line);}
+  .result{
+    margin-top:12px; background:#0c0e12; border:1px solid var(--line); border-radius:8px;
+    padding:10px 12px; font-family:var(--mono); font-size:13px; word-break:break-all;
+    white-space:pre-wrap; color:var(--ok); display:none;
+  }
+  .result.show{display:block;}
+  .result.err{color:var(--danger);}
+  .hash-row{display:flex; justify-content:space-between; gap:8px; font-size:12px; padding:4px 0;}
+  .hash-row b{color:var(--muted); font-weight:600; flex:0 0 70px;}
+  .hash-row span{font-family:var(--mono); word-break:break-all; color:var(--text);}
+  .hint{font-size:11px; color:var(--muted); margin-top:6px;}
+  .pane{display:none;} .pane.active{display:block;}
+  .copybtn{font-size:11px; color:var(--accent); background:none; border:none; margin-top:6px; padding:0;}
+</style>
+</head>
+<body>
+
+<header>
+  <div class="brand">MEXICO SECURTY</div>
+  <h1>Araç Paneli</h1>
+  <p>Şifreleme, analiz ve üretim araçları — tamamen cihazında çalışır.</p>
+</header>
+
+<nav id="tabs">
+  <button data-tab="crypto" class="active">Şifreleme</button>
+  <button data-tab="hash">Hash</button>
+  <button data-tab="b64">Base64</button>
+  <button data-tab="ip">IP Sorgula</button>
+  <button data-tab="pass">Şifre Üret</button>
+</nav>
+
+<main>
+
+  <!-- ŞİFRELEME -->
+  <div class="pane active" id="pane-crypto">
+    <div class="card">
+      <h2>Sezar Şifresi</h2>
+      <p class="desc">Harfleri belirttiğin sayı kadar alfabede kaydırır. Eğitim amaçlı, kolay kırılan bir yöntemdir.</p>
+      <label>Metin</label>
+      <textarea id="caesarText" placeholder="Şifrelenecek/çözülecek metni yaz"></textarea>
+      <label>Kaydırma Sayısı</label>
+      <input type="number" id="caesarShift" value="3">
+      <div class="btns">
+        <button class="act" onclick="doCaesar(false)">Şifrele</button>
+        <button class="act secondary" onclick="doCaesar(true)">Çöz</button>
+      </div>
+      <div class="result" id="caesarResult"></div>
+    </div>
+
+    <div class="card">
+      <h2>Binary (İkili Kod)</h2>
+      <p class="desc">Metni 8-bit binary bloklarına çevirir, ya da binary veriyi metne döndürür. Gizlilik sağlamaz, sadece kodlamadır.</p>
+      <label>Metin veya Binary</label>
+      <textarea id="binText" placeholder="Metin yaz ya da 01001000 gibi binary gir"></textarea>
+      <div class="btns">
+        <button class="act" onclick="doBinary(false)">Metin → Binary</button>
+        <button class="act secondary" onclick="doBinary(true)">Binary → Metin</button>
+      </div>
+      <div class="result" id="binResult"></div>
+    </div>
+
+    <div class="card">
+      <h2>AES (AES-256-GCM)</h2>
+      <p class="desc">Parola ile türetilen anahtar kullanılarak güçlü simetrik şifreleme yapar. Şifreleme ve çözme için aynı parola gerekir.</p>
+      <label>Parola</label>
+      <input type="text" id="aesPass" placeholder="Gizli parolan">
+      <label>Metin</label>
+      <textarea id="aesText" placeholder="Şifrele modunda düz metin, çöz modunda Base64 veri gir"></textarea>
+      <div class="btns">
+        <button class="act" onclick="doAes(false)">Şifrele</button>
+        <button class="act secondary" onclick="doAes(true)">Çöz</button>
+      </div>
+      <div class="result" id="aesResult"></div>
+    </div>
+
+    <div class="card">
+      <h2>RSA (2048-bit, OAEP)</h2>
+      <p class="desc">Açık anahtarlı şifreleme. Önce bir anahtar çifti oluştur; genel anahtar şifrelemek, özel anahtar çözmek için kullanılır. Anahtarlar yalnızca bu oturumda, cihazında tutulur.</p>
+      <div class="btns">
+        <button class="act secondary" onclick="rsaGenerate()">Yeni Anahtar Oluştur</button>
+      </div>
+      <label>Metin (şifrele: düz metin / çöz: Base64)</label>
+      <textarea id="rsaText" placeholder="Önce anahtar oluştur"></textarea>
+      <div class="btns">
+        <button class="act" onclick="doRsa(false)">Şifrele</button>
+        <button class="act secondary" onclick="doRsa(true)">Çöz</button>
+      </div>
+      <div class="result" id="rsaResult"></div>
+      <p class="hint">Not: RSA ile tek seferde en fazla ~190 karakter şifrelenebilir.</p>
+    </div>
+  </div>
+
+  <!-- HASH -->
+  <div class="pane" id="pane-hash">
+    <div class="card">
+      <h2>Hash Üret</h2>
+      <p class="desc">Girdiğin metnin MD5 / SHA1 / SHA256 / SHA512 özetlerini hesaplar.</p>
+      <label>Metin</label>
+      <textarea id="hashText" placeholder="Hash'i alınacak metni yaz"></textarea>
+      <div class="btns"><button class="act" onclick="doHash()">Hesapla</button></div>
+      <div id="hashResult" style="margin-top:12px;"></div>
+    </div>
+  </div>
+
+  <!-- BASE64 -->
+  <div class="pane" id="pane-b64">
+    <div class="card">
+      <h2>Base64</h2>
+      <p class="desc">Metni Base64 formatına çevirir veya Base64 veriyi düz metne çözer.</p>
+      <label>Metin / Base64 Veri</label>
+      <textarea id="b64Text" placeholder="Metin ya da Base64 veri gir"></textarea>
+      <div class="btns">
+        <button class="act" onclick="doB64(false)">Encode</button>
+        <button class="act secondary" onclick="doB64(true)">Decode</button>
+      </div>
+      <div class="result" id="b64Result"></div>
+    </div>
+  </div>
+
+  <!-- IP -->
+  <div class="pane" id="pane-ip">
+    <div class="card">
+      <h2>IP Sorgula</h2>
+      <p class="desc">Bir IP adresinin ülke, şehir ve servis sağlayıcı bilgisini gösterir.</p>
+      <label>IP Adresi</label>
+      <input type="text" id="ipInput" placeholder="örn: 1.1.1.1">
+      <div class="btns"><button class="act" onclick="doIp()">Sorgula</button></div>
+      <div class="result" id="ipResult"></div>
+      <p class="hint">URL analizi (site durumu, sunucu başlıkları) tarayıcı kısıtlamaları yüzünden burada yapılamıyor — onun için Telegram'daki botta "URL Analizi" menüsünü kullan.</p>
+    </div>
+  </div>
+
+  <!-- ŞİFRE ÜRET -->
+  <div class="pane" id="pane-pass">
+    <div class="card">
+      <h2>Şifre Oluştur</h2>
+      <p class="desc">Rastgele, güvenli bir parola üretir.</p>
+      <label>Hane Sayısı</label>
+      <input type="number" id="passLen" value="12" min="4" max="64">
+      <div class="btns"><button class="act" onclick="doGenPass()">Oluştur</button></div>
+      <div class="result" id="passResult"></div>
+    </div>
+  </div>
+
+</main>
+
+<script>
+// --- Telegram WebApp entegrasyonu ---
+const tg = window.Telegram ? window.Telegram.WebApp : null;
+if (tg) {
+  tg.ready(); tg.expand();
+  const tp = tg.themeParams || {};
+  if (tp.bg_color) document.documentElement.style.setProperty('--bg', tp.bg_color);
+  if (tp.text_color) document.documentElement.style.setProperty('--text', tp.text_color);
+}
+
+// --- Sekme geçişi ---
+document.getElementById('tabs').addEventListener('click', e => {
+  const btn = e.target.closest('button[data-tab]');
+  if (!btn) return;
+  document.querySelectorAll('nav button').forEach(b => b.classList.remove('active'));
+  document.querySelectorAll('.pane').forEach(p => p.classList.remove('active'));
+  btn.classList.add('active');
+  document.getElementById('pane-' + btn.dataset.tab).classList.add('active');
+});
+
+function showResult(id, text, isErr=false){
+  const el = document.getElementById(id);
+  el.textContent = text;
+  el.classList.add('show');
+  el.classList.toggle('err', isErr);
+}
+
+// --- Sezar ---
+function caesarShift(str, shift){
+  return str.replace(/[a-zA-Z]/g, c => {
+    const base = c <= 'Z' ? 65 : 97;
+    return String.fromCharCode((c.charCodeAt(0) - base + shift + 26) % 26 + base);
+  });
+}
+function doCaesar(decrypt){
+  const text = document.getElementById('caesarText').value;
+  let shift = parseInt(document.getElementById('caesarShift').value || '0', 10);
+  if (decrypt) shift = -shift;
+  showResult('caesarResult', caesarShift(text, shift));
+}
+
+// --- Binary ---
+function textToBinary(str){
+  return Array.from(new TextEncoder().encode(str)).map(b => b.toString(2).padStart(8,'0')).join(' ');
+}
+function binaryToText(bin){
+  const bits = bin.replace(/[^01]/g, '');
+  if (bits.length % 8 !== 0) throw new Error('Geçersiz binary uzunluğu.');
+  const bytes = [];
+  for (let i=0;i<bits.length;i+=8) bytes.push(parseInt(bits.slice(i,i+8),2));
+  return new TextDecoder().decode(new Uint8Array(bytes));
+}
+function doBinary(toText){
+  try{
+    const val = document.getElementById('binText').value;
+    showResult('binResult', toText ? binaryToText(val) : textToBinary(val));
+  }catch(e){ showResult('binResult', 'Hata: ' + e.message, true); }
+}
+
+// --- AES (Web Crypto) ---
+async function deriveAesKey(pass, salt){
+  const enc = new TextEncoder();
+  const keyMaterial = await crypto.subtle.importKey('raw', enc.encode(pass), 'PBKDF2', false, ['deriveKey']);
+  return crypto.subtle.deriveKey(
+    { name:'PBKDF2', salt, iterations:200000, hash:'SHA-256' },
+    keyMaterial, { name:'AES-GCM', length:256 }, false, ['encrypt','decrypt']
+  );
+}
+function b64FromBytes(bytes){ return btoa(String.fromCharCode(...new Uint8Array(bytes))); }
+function bytesFromB64(b64){ return Uint8Array.from(atob(b64), c => c.charCodeAt(0)); }
+
+async function doAes(decrypt){
+  const pass = document.getElementById('aesPass').value;
+  const text = document.getElementById('aesText').value;
+  if (!pass) return showResult('aesResult', 'Önce bir parola gir.', true);
+  try{
+    if (!decrypt){
+      const salt = crypto.getRandomValues(new Uint8Array(16));
+      const iv = crypto.getRandomValues(new Uint8Array(12));
+      const key = await deriveAesKey(pass, salt);
+      const ct = await crypto.subtle.encrypt({name:'AES-GCM', iv}, key, new TextEncoder().encode(text));
+      const combined = new Uint8Array([...salt, ...iv, ...new Uint8Array(ct)]);
+      showResult('aesResult', b64FromBytes(combined));
+    } else {
+      const raw = bytesFromB64(text.trim());
+      const salt = raw.slice(0,16), iv = raw.slice(16,28), ct = raw.slice(28);
+      const key = await deriveAesKey(pass, salt);
+      const pt = await crypto.subtle.decrypt({name:'AES-GCM', iv}, key, ct);
+      showResult('aesResult', new TextDecoder().decode(pt));
+    }
+  }catch(e){ showResult('aesResult', 'Çözme başarısız. Parola yanlış ya da veri bozuk.', true); }
+}
+
+// --- RSA (Web Crypto) ---
+let rsaKeyPair = null;
+async function rsaGenerate(){
+  rsaKeyPair = await crypto.subtle.generateKey(
+    { name:'RSA-OAEP', modulusLength:2048, publicExponent:new Uint8Array([1,0,1]), hash:'SHA-256' },
+    true, ['encrypt','decrypt']
+  );
+  showResult('rsaResult', '✅ Yeni RSA anahtar çifti oluşturuldu (bu oturumda saklanıyor).');
+}
+async function doRsa(decrypt){
+  if (!rsaKeyPair) return showResult('rsaResult', 'Önce "Yeni Anahtar Oluştur" butonuna bas.', true);
+  const text = document.getElementById('rsaText').value;
+  try{
+    if (!decrypt){
+      const ct = await crypto.subtle.encrypt({name:'RSA-OAEP'}, rsaKeyPair.publicKey, new TextEncoder().encode(text));
+      showResult('rsaResult', b64FromBytes(ct));
+    } else {
+      const pt = await crypto.subtle.decrypt({name:'RSA-OAEP'}, rsaKeyPair.privateKey, bytesFromB64(text.trim()));
+      showResult('rsaResult', new TextDecoder().decode(pt));
+    }
+  }catch(e){ showResult('rsaResult', 'Hata: metin çok uzun olabilir ya da veri bozuk.', true); }
+}
+
+// --- Hash ---
+async function sha(algo, text){
+  const buf = await crypto.subtle.digest(algo, new TextEncoder().encode(text));
+  return Array.from(new Uint8Array(buf)).map(b => b.toString(16).padStart(2,'0')).join('');
+}
+async function doHash(){
+  const text = document.getElementById('hashText').value;
+  const md5 = CryptoJS.MD5(text).toString();
+  const sha1 = CryptoJS.SHA1(text).toString();
+  const sha256 = await sha('SHA-256', text);
+  const sha512 = await sha('SHA-512', text);
+  document.getElementById('hashResult').innerHTML = `
+    <div class="hash-row"><b>MD5</b><span>${md5}</span></div>
+    <div class="hash-row"><b>SHA1</b><span>${sha1}</span></div>
+    <div class="hash-row"><b>SHA256</b><span>${sha256}</span></div>
+    <div class="hash-row"><b>SHA512</b><span>${sha512}</span></div>`;
+}
+
+// --- Base64 ---
+function doB64(decode){
+  const val = document.getElementById('b64Text').value;
+  try{
+    showResult('b64Result', decode ? decodeURIComponent(escape(atob(val.trim()))) : btoa(unescape(encodeURIComponent(val))));
+  }catch(e){ showResult('b64Result', 'Geçersiz Base64 verisi.', true); }
+}
+
+// --- IP Sorgula ---
+async function doIp(){
+  const ip = document.getElementById('ipInput').value.trim();
+  if (!ip) return;
+  showResult('ipResult', 'Sorgulanıyor...');
+  try{
+    const r = await fetch(`https://ipapi.co/${ip}/json/`);
+    const d = await r.json();
+    if (d.error) return showResult('ipResult', 'IP bulunamadı: ' + (d.reason || ''), true);
+    showResult('ipResult',
+      `IP: ${d.ip}\nÜlke: ${d.country_name}\nBölge: ${d.region}\nŞehir: ${d.city}\n` +
+      `ISP: ${d.org}\nSaat Dilimi: ${d.timezone}\nKoordinat: ${d.latitude}, ${d.longitude}`);
+  }catch(e){ showResult('ipResult', 'Sorgu başarısız: ' + e.message, true); }
+}
+
+// --- Şifre Üret ---
+function doGenPass(){
+  let len = parseInt(document.getElementById('passLen').value || '12', 10);
+  len = Math.max(4, Math.min(64, len));
+  const pool = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789!@#$%^&*()-_=+';
+  const arr = crypto.getRandomValues(new Uint32Array(len));
+  let pw = '';
+  for (let i=0;i<len;i++) pw += pool[arr[i] % pool.length];
+  showResult('passResult', pw);
+}
+</script>
+</body>
+</html>
